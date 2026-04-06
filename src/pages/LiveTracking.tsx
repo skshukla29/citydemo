@@ -1,8 +1,9 @@
-import React from 'react';
+import React, { useMemo, useState } from 'react';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { useComplaints } from '@/context/ComplaintsContext';
 import {
   Map,
   MapPin,
@@ -19,57 +20,97 @@ import {
   Eye
 } from 'lucide-react';
 
-const cityStats = {
-  totalIssues: 1247,
-  resolved: 1034,
-  inProgress: 156,
-  pending: 57,
-  activeToday: 23
+const relativeTime = (iso: string): string => {
+  const diffMs = Date.now() - new Date(iso).getTime();
+  const minutes = Math.max(1, Math.floor(diffMs / 60000));
+  if (minutes < 60) return `${minutes} min ago`;
+  const hours = Math.floor(minutes / 60);
+  if (hours < 24) return `${hours} hours ago`;
+  const days = Math.floor(hours / 24);
+  return `${days} days ago`;
 };
 
-const recentActivity = [
-  {
-    id: 'CS2024015',
-    title: 'Pothole resolved on MG Road',
-    location: 'MG Road, Sector 15',
-    status: 'Resolved',
-    time: '2 hours ago',
-    type: 'Road Maintenance'
-  },
-  {
-    id: 'CS2024014',
-    title: 'Streetlight repair in progress',
-    location: 'Park Street',
-    status: 'In Progress',
-    time: '4 hours ago',
-    type: 'Electrical'
-  },
-  {
-    id: 'CS2024013',
-    title: 'New garbage complaint reported',
-    location: 'Residency Road',
-    status: 'Pending',
-    time: '6 hours ago',
-    type: 'Sanitation'
-  },
-  {
-    id: 'CS2024012',
-    title: 'Water supply restored',
-    location: 'Civil Lines',
-    status: 'Resolved',
-    time: '8 hours ago',
-    type: 'Water Supply'
-  }
-];
-
-const areaStats = [
-  { area: 'Sector 15', pending: 8, inProgress: 12, resolved: 156 },
-  { area: 'MG Road', pending: 5, inProgress: 9, resolved: 134 },
-  { area: 'Civil Lines', pending: 12, inProgress: 18, resolved: 187 },
-  { area: 'Park Street', pending: 6, inProgress: 8, resolved: 98 }
-];
+const locationArea = (location: string): string => location.split(',')[0].trim();
 
 export default function LiveTracking() {
+  const { complaints } = useComplaints();
+  const [categoryFilter, setCategoryFilter] = useState('all');
+  const [statusFilter, setStatusFilter] = useState('all');
+
+  const hasActiveFilters = categoryFilter !== 'all' || statusFilter !== 'all';
+
+  const filteredComplaints = useMemo(() => {
+    return complaints.filter((complaint) => {
+      const categoryMatch = categoryFilter === 'all' || complaint.category === categoryFilter;
+      const statusMatch = statusFilter === 'all' || complaint.status === statusFilter;
+      return categoryMatch && statusMatch;
+    });
+  }, [categoryFilter, complaints, statusFilter]);
+
+  const cityStats = useMemo(() => {
+    const totalIssues = complaints.length;
+    const resolved = complaints.filter((item) => item.status === 'Resolved').length;
+    const inProgress = complaints.filter((item) => item.status === 'In Progress').length;
+    const pending = complaints.filter((item) => item.status === 'Pending').length;
+    const today = new Date().toISOString().slice(0, 10);
+    const activeToday = complaints.filter((item) => item.submittedDate === today).length;
+    return { totalIssues, resolved, inProgress, pending, activeToday };
+  }, [complaints]);
+
+  const categories = useMemo(
+    () => Array.from(new Set(complaints.map((item) => item.category))).sort(),
+    [complaints],
+  );
+
+  const recentActivity = useMemo(
+    () =>
+      [...filteredComplaints]
+        .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt))
+        .slice(0, 6)
+        .map((complaint) => ({
+          id: complaint.id,
+          title:
+            complaint.status === 'Resolved'
+              ? `${complaint.title} resolved`
+              : complaint.status === 'In Progress'
+                ? `${complaint.title} in progress`
+                : complaint.status === 'Rejected'
+                  ? `${complaint.title} rejected`
+                  : `New complaint: ${complaint.title}`,
+          location: complaint.location,
+          status: complaint.status,
+          time: relativeTime(complaint.updatedAt),
+          type: complaint.category,
+        })),
+    [filteredComplaints],
+  );
+
+  const areaStats = useMemo(() => {
+    const grouped = new Map<string, { area: string; pending: number; inProgress: number; resolved: number }>();
+
+    filteredComplaints.forEach((complaint) => {
+      const area = locationArea(complaint.location);
+      if (!grouped.has(area)) {
+        grouped.set(area, { area, pending: 0, inProgress: 0, resolved: 0 });
+      }
+      const current = grouped.get(area);
+      if (!current) return;
+      if (complaint.status === 'Pending') current.pending += 1;
+      if (complaint.status === 'In Progress') current.inProgress += 1;
+      if (complaint.status === 'Resolved') current.resolved += 1;
+    });
+
+    return Array.from(grouped.values()).slice(0, 5);
+  }, [filteredComplaints]);
+
+  const mapLegend = useMemo(() => {
+    const byCategory = new Map<string, number>();
+    filteredComplaints.forEach((complaint) => {
+      byCategory.set(complaint.category, (byCategory.get(complaint.category) || 0) + 1);
+    });
+    return Array.from(byCategory.entries()).slice(0, 4);
+  }, [filteredComplaints]);
+
   return (
     <div className="p-6 space-y-6">
       {/* Header */}
@@ -80,11 +121,21 @@ export default function LiveTracking() {
             <h1 className="text-3xl font-bold text-foreground">Live Tracking</h1>
           </div>
           <p className="text-muted-foreground">Real-time visualization of civic issues across the city</p>
+          <p className="text-xs text-muted-foreground mt-1">
+            Showing {filteredComplaints.length} of {complaints.length} complaints
+          </p>
         </div>
         <div className="flex space-x-3">
-          <Button variant="outline">
+          <Button
+            variant="outline"
+            onClick={() => {
+              setCategoryFilter('all');
+              setStatusFilter('all');
+            }}
+            disabled={!hasActiveFilters}
+          >
             <Filter className="mr-2 h-4 w-4" />
-            Filters
+            Reset Filters
           </Button>
           <Button variant="outline">
             <Layers className="mr-2 h-4 w-4" />
@@ -179,27 +230,27 @@ export default function LiveTracking() {
               <div className="flex justify-between items-center">
                 <CardTitle>City Issues Map</CardTitle>
                 <div className="flex space-x-2">
-                  <Select defaultValue="all">
+                  <Select value={categoryFilter} onValueChange={setCategoryFilter}>
                     <SelectTrigger className="w-32">
                       <SelectValue placeholder="Category" />
                     </SelectTrigger>
                     <SelectContent>
                       <SelectItem value="all">All Issues</SelectItem>
-                      <SelectItem value="roads">🛣️ Roads</SelectItem>
-                      <SelectItem value="lights">💡 Lights</SelectItem>
-                      <SelectItem value="water">💧 Water</SelectItem>
-                      <SelectItem value="garbage">🗑️ Garbage</SelectItem>
+                      {categories.map((category) => (
+                        <SelectItem key={category} value={category}>{category}</SelectItem>
+                      ))}
                     </SelectContent>
                   </Select>
-                  <Select defaultValue="all">
+                  <Select value={statusFilter} onValueChange={setStatusFilter}>
                     <SelectTrigger className="w-32">
                       <SelectValue placeholder="Status" />
                     </SelectTrigger>
                     <SelectContent>
                       <SelectItem value="all">All Status</SelectItem>
-                      <SelectItem value="pending">Pending</SelectItem>
-                      <SelectItem value="progress">In Progress</SelectItem>
-                      <SelectItem value="resolved">Resolved</SelectItem>
+                      <SelectItem value="Pending">Pending</SelectItem>
+                      <SelectItem value="In Progress">In Progress</SelectItem>
+                      <SelectItem value="Resolved">Resolved</SelectItem>
+                      <SelectItem value="Rejected">Rejected</SelectItem>
                     </SelectContent>
                   </Select>
                 </div>
@@ -216,22 +267,19 @@ export default function LiveTracking() {
                   <div>
                     <h3 className="text-lg font-semibold text-foreground mb-2">Interactive City Map</h3>
                     <p className="text-muted-foreground text-sm max-w-md">
-                      Interactive map showing real-time locations of reported issues with color-coded pins for different categories and status levels
+                      Live complaint stream connected across Citizen and Admin pages. Filters update this view instantly.
                     </p>
                   </div>
                   <div className="flex justify-center space-x-4 text-xs">
-                    <div className="flex items-center space-x-1">
-                      <div className="w-3 h-3 bg-destructive rounded-full"></div>
-                      <span>High Priority</span>
-                    </div>
-                    <div className="flex items-center space-x-1">
-                      <div className="w-3 h-3 bg-warning rounded-full"></div>
-                      <span>Medium Priority</span>
-                    </div>
-                    <div className="flex items-center space-x-1">
-                      <div className="w-3 h-3 bg-success rounded-full"></div>
-                      <span>Resolved</span>
-                    </div>
+                    {mapLegend.map(([category, count]) => (
+                      <div key={category} className="flex items-center space-x-1">
+                        <div className="w-3 h-3 bg-primary rounded-full"></div>
+                        <span>{category}: {count}</span>
+                      </div>
+                    ))}
+                    {mapLegend.length === 0 && (
+                      <span className="text-muted-foreground">No complaints for current filters</span>
+                    )}
                   </div>
                 </div>
               </div>
@@ -249,7 +297,7 @@ export default function LiveTracking() {
                   </Button>
                 </div>
                 <div className="flex space-x-2 text-sm text-muted-foreground">
-                  <span>Last updated: 2 minutes ago</span>
+                  <span>Last updated: now</span>
                   <div className="flex items-center space-x-1">
                     <div className="w-2 h-2 bg-success rounded-full animate-pulse"></div>
                     <span>Live</span>
@@ -272,12 +320,12 @@ export default function LiveTracking() {
               <CardDescription>Real-time updates from across the city</CardDescription>
             </CardHeader>
             <CardContent className="space-y-4">
-              {recentActivity.map((activity, index) => (
-                <div key={index} className="flex items-start space-x-3 p-3 bg-muted/30 rounded-lg">
+              {recentActivity.map((activity) => (
+                <div key={activity.id} className="flex items-start space-x-3 p-3 bg-muted/30 rounded-lg">
                   <div className={`w-2 h-2 rounded-full mt-2 ${
                     activity.status === 'Resolved' ? 'bg-success' :
                     activity.status === 'In Progress' ? 'bg-warning' :
-                    'bg-destructive'
+                    activity.status === 'Pending' ? 'bg-destructive' : 'bg-info'
                   }`}></div>
                   <div className="flex-1 min-w-0">
                     <p className="text-sm font-medium text-foreground">{activity.title}</p>
@@ -302,6 +350,11 @@ export default function LiveTracking() {
                 <Eye className="mr-2 h-4 w-4" />
                 View All Activity
               </Button>
+              {recentActivity.length === 0 && (
+                <div className="text-sm text-muted-foreground text-center py-2">
+                  No activity for current filters.
+                </div>
+              )}
             </CardContent>
           </Card>
 
@@ -338,6 +391,11 @@ export default function LiveTracking() {
                   </div>
                 </div>
               ))}
+              {areaStats.length === 0 && (
+                <div className="text-sm text-muted-foreground text-center py-2">
+                  No area data yet.
+                </div>
+              )}
             </CardContent>
           </Card>
         </div>
@@ -358,7 +416,7 @@ export default function LiveTracking() {
               <TrendingUp className="h-12 w-12 text-muted-foreground mx-auto" />
               <h3 className="text-lg font-semibold text-foreground">Timeline Chart</h3>
               <p className="text-muted-foreground text-sm max-w-md">
-                Interactive timeline showing issue resolution rates, department performance, and citizen satisfaction trends
+                Complaints submitted: {cityStats.totalIssues} | Resolved: {cityStats.resolved} | In Progress: {cityStats.inProgress}
               </p>
             </div>
           </div>

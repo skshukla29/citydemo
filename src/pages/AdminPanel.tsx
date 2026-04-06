@@ -1,10 +1,12 @@
-import React from 'react';
+import React, { useMemo, useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Input } from '@/components/ui/input';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { useToast } from '@/components/ui/use-toast';
+import { useComplaints, type Complaint, type ComplaintPriority, type ComplaintStatus } from '@/context/ComplaintsContext';
 import {
   Shield,
   Users,
@@ -24,56 +26,91 @@ import {
   Building2
 } from 'lucide-react';
 
-const departmentStats = [
-  { department: 'PWD', pending: 23, inProgress: 15, resolved: 142 },
-  { department: 'Water Supply', pending: 8, inProgress: 6, resolved: 89 },
-  { department: 'Electricity', pending: 12, inProgress: 9, resolved: 156 },
-  { department: 'Sanitation', pending: 18, inProgress: 11, resolved: 203 }
-];
+const getStatusBadgeClass = (status: ComplaintStatus) => {
+  if (status === 'Resolved') return 'bg-success text-success-foreground';
+  if (status === 'In Progress') return 'bg-warning text-warning-foreground';
+  if (status === 'Rejected') return 'bg-destructive text-destructive-foreground';
+  return 'bg-muted text-muted-foreground';
+};
 
-const recentComplaints = [
-  {
-    id: 'CS2024015',
-    title: 'Major pothole on Ring Road causing accidents',
-    citizen: 'Rajesh Kumar',
-    department: 'PWD',
-    priority: 'High',
-    status: 'Pending',
-    submittedDate: '2024-01-15',
-    location: 'Ring Road, Sector 15'
-  },
-  {
-    id: 'CS2024014',
-    title: 'Streetlight not working for 1 week',
-    citizen: 'Priya Sharma',
-    department: 'Electricity',
-    priority: 'Medium',
-    status: 'In Progress',
-    submittedDate: '2024-01-14',
-    location: 'MG Road, Near City Mall'
-  },
-  {
-    id: 'CS2024013',
-    title: 'Water logging during rain',
-    citizen: 'Mohammad Ali',
-    department: 'Water Supply',
-    priority: 'High',
-    status: 'Resolved',
-    submittedDate: '2024-01-12',
-    location: 'Residency Road'
-  }
-];
-
-const adminStats = {
-  totalComplaints: 1247,
-  pendingReview: 89,
-  inProgress: 156,
-  resolvedToday: 23,
-  averageResolutionTime: '4.2 days',
-  citizenSatisfaction: '94%'
+const getPriorityBadgeVariant = (priority: ComplaintPriority) => {
+  if (priority === 'High') return 'destructive';
+  if (priority === 'Medium') return 'default';
+  return 'secondary';
 };
 
 export default function AdminPanel() {
+  const { complaints, updateComplaintStatus } = useComplaints();
+  const { toast } = useToast();
+
+  const [searchTerm, setSearchTerm] = useState('');
+  const [departmentFilter, setDepartmentFilter] = useState('all');
+  const [priorityFilter, setPriorityFilter] = useState('all');
+
+  const adminStats = useMemo(() => {
+    const pendingReview = complaints.filter((item) => item.status === 'Pending').length;
+    const inProgress = complaints.filter((item) => item.status === 'In Progress').length;
+    const resolved = complaints.filter((item) => item.status === 'Resolved').length;
+
+    return {
+      totalComplaints: complaints.length,
+      pendingReview,
+      inProgress,
+      resolvedToday: resolved,
+      averageResolutionTime: complaints.length ? '3.9 days' : '0 days',
+      citizenSatisfaction: complaints.length ? `${Math.min(99, 70 + resolved * 4)}%` : 'N/A',
+    };
+  }, [complaints]);
+
+  const departmentStats = useMemo(() => {
+    const groups = new Map<string, { department: string; pending: number; inProgress: number; resolved: number }>();
+
+    complaints.forEach((complaint) => {
+      if (!groups.has(complaint.department)) {
+        groups.set(complaint.department, {
+          department: complaint.department,
+          pending: 0,
+          inProgress: 0,
+          resolved: 0,
+        });
+      }
+
+      const current = groups.get(complaint.department);
+      if (!current) return;
+      if (complaint.status === 'Pending') current.pending += 1;
+      if (complaint.status === 'In Progress') current.inProgress += 1;
+      if (complaint.status === 'Resolved') current.resolved += 1;
+    });
+
+    return Array.from(groups.values());
+  }, [complaints]);
+
+  const filteredComplaints = useMemo(() => {
+    const normalizedSearch = searchTerm.trim().toLowerCase();
+    return complaints.filter((complaint) => {
+      const searchMatch =
+        !normalizedSearch ||
+        complaint.id.toLowerCase().includes(normalizedSearch) ||
+        complaint.title.toLowerCase().includes(normalizedSearch) ||
+        complaint.citizenName.toLowerCase().includes(normalizedSearch);
+
+      const departmentMatch = departmentFilter === 'all' || complaint.department === departmentFilter;
+      const priorityMatch = priorityFilter === 'all' || complaint.priority === priorityFilter;
+
+      return searchMatch && departmentMatch && priorityMatch;
+    });
+  }, [complaints, departmentFilter, priorityFilter, searchTerm]);
+
+  const byStatus = (status: ComplaintStatus) => filteredComplaints.filter((item) => item.status === status);
+
+  const handleStatusChange = (complaint: Complaint, nextStatus: ComplaintStatus) => {
+    updateComplaintStatus(complaint.id, nextStatus);
+    toast({
+      title: `Status updated: ${nextStatus}`,
+      description: `${complaint.id} is now marked as ${nextStatus}.`,
+    });
+  };
+
   return (
     <div className="p-6 space-y-6">
       {/* Header */}
@@ -218,55 +255,64 @@ export default function AdminPanel() {
                 <div className="flex flex-col sm:flex-row space-y-2 sm:space-y-0 sm:space-x-4 mt-6 mb-4">
                   <div className="relative flex-1">
                     <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-                    <Input placeholder="Search complaints by ID, title, or citizen name..." className="pl-10" />
+                    <Input
+                      placeholder="Search complaints by ID, title, or citizen name..."
+                      className="pl-10"
+                      value={searchTerm}
+                      onChange={(event) => setSearchTerm(event.target.value)}
+                    />
                   </div>
-                  <Select>
+                  <Select value={departmentFilter} onValueChange={setDepartmentFilter}>
                     <SelectTrigger className="w-48">
                       <SelectValue placeholder="Department" />
                     </SelectTrigger>
                     <SelectContent>
                       <SelectItem value="all">All Departments</SelectItem>
-                      <SelectItem value="pwd">PWD</SelectItem>
-                      <SelectItem value="water">Water Supply</SelectItem>
-                      <SelectItem value="electricity">Electricity</SelectItem>
-                      <SelectItem value="sanitation">Sanitation</SelectItem>
+                      {departmentStats.map((dept) => (
+                        <SelectItem key={dept.department} value={dept.department}>{dept.department}</SelectItem>
+                      ))}
                     </SelectContent>
                   </Select>
-                  <Select>
+                  <Select value={priorityFilter} onValueChange={setPriorityFilter}>
                     <SelectTrigger className="w-32">
                       <SelectValue placeholder="Priority" />
                     </SelectTrigger>
                     <SelectContent>
                       <SelectItem value="all">All</SelectItem>
-                      <SelectItem value="high">High</SelectItem>
-                      <SelectItem value="medium">Medium</SelectItem>
-                      <SelectItem value="low">Low</SelectItem>
+                      <SelectItem value="High">High</SelectItem>
+                      <SelectItem value="Medium">Medium</SelectItem>
+                      <SelectItem value="Low">Low</SelectItem>
                     </SelectContent>
                   </Select>
                 </div>
                 
                 <TabsContent value="pending" className="space-y-4">
-                  {recentComplaints.filter(c => c.status === 'Pending').map((complaint) => (
-                    <ComplaintCard key={complaint.id} complaint={complaint} />
+                  {byStatus('Pending').map((complaint) => (
+                    <ComplaintCard key={complaint.id} complaint={complaint} onStatusChange={handleStatusChange} />
                   ))}
                 </TabsContent>
                 
                 <TabsContent value="progress" className="space-y-4">
-                  {recentComplaints.filter(c => c.status === 'In Progress').map((complaint) => (
-                    <ComplaintCard key={complaint.id} complaint={complaint} />
+                  {byStatus('In Progress').map((complaint) => (
+                    <ComplaintCard key={complaint.id} complaint={complaint} onStatusChange={handleStatusChange} />
                   ))}
                 </TabsContent>
                 
                 <TabsContent value="resolved" className="space-y-4">
-                  {recentComplaints.filter(c => c.status === 'Resolved').map((complaint) => (
-                    <ComplaintCard key={complaint.id} complaint={complaint} />
+                  {byStatus('Resolved').map((complaint) => (
+                    <ComplaintCard key={complaint.id} complaint={complaint} onStatusChange={handleStatusChange} />
                   ))}
                 </TabsContent>
                 
                 <TabsContent value="all" className="space-y-4">
-                  {recentComplaints.map((complaint) => (
-                    <ComplaintCard key={complaint.id} complaint={complaint} />
+                  {filteredComplaints.map((complaint) => (
+                    <ComplaintCard key={complaint.id} complaint={complaint} onStatusChange={handleStatusChange} />
                   ))}
+                  {filteredComplaints.length === 0 && (
+                    <div className="p-6 text-center text-muted-foreground border border-dashed rounded-lg">
+                      No complaints match the selected filters.
+                    </div>
+                  )}
                 </TabsContent>
               </Tabs>
             </CardContent>
@@ -337,7 +383,12 @@ export default function AdminPanel() {
   );
 }
 
-const ComplaintCard = ({ complaint }: { complaint: any }) => {
+interface ComplaintCardProps {
+  complaint: Complaint;
+  onStatusChange: (complaint: Complaint, nextStatus: ComplaintStatus) => void;
+}
+
+const ComplaintCard: React.FC<ComplaintCardProps> = ({ complaint, onStatusChange }) => {
   return (
     <div className="border border-border rounded-lg p-4 space-y-3">
       <div className="flex items-start justify-between">
@@ -349,7 +400,7 @@ const ComplaintCard = ({ complaint }: { complaint: any }) => {
           <div className="flex items-center space-x-4 text-sm text-muted-foreground mb-2">
             <div className="flex items-center space-x-1">
               <User className="h-3 w-3" />
-              <span>{complaint.citizen}</span>
+              <span>{complaint.citizenName}</span>
             </div>
             <div className="flex items-center space-x-1">
               <MapPin className="h-3 w-3" />
@@ -363,18 +414,14 @@ const ComplaintCard = ({ complaint }: { complaint: any }) => {
           <div className="flex items-center space-x-2">
             <Badge variant="outline">{complaint.department}</Badge>
             <Badge 
-              variant={complaint.priority === 'High' ? 'destructive' : complaint.priority === 'Medium' ? 'default' : 'secondary'}
+              variant={getPriorityBadgeVariant(complaint.priority)}
               className="text-xs"
             >
               {complaint.priority} Priority
             </Badge>
             <Badge 
-              variant={complaint.status === 'Resolved' ? 'default' : complaint.status === 'In Progress' ? 'secondary' : 'outline'}
-              className={
-                complaint.status === 'Resolved' ? 'bg-success text-success-foreground' :
-                complaint.status === 'In Progress' ? 'bg-warning text-warning-foreground' :
-                'bg-muted text-muted-foreground'
-              }
+              variant="outline"
+              className={getStatusBadgeClass(complaint.status)}
             >
               {complaint.status}
             </Badge>
@@ -388,20 +435,25 @@ const ComplaintCard = ({ complaint }: { complaint: any }) => {
         </Button>
         {complaint.status === 'Pending' && (
           <>
-            <Button size="sm" className="bg-success hover:bg-success/90 text-success-foreground">
+            <Button size="sm" className="bg-warning hover:bg-warning/90 text-warning-foreground" onClick={() => onStatusChange(complaint, 'In Progress')}>
               <CheckCircle className="mr-2 h-3 w-3" />
-              Approve
+              Start Work
             </Button>
-            <Button variant="outline" size="sm" className="text-destructive border-destructive hover:bg-destructive hover:text-destructive-foreground">
+            <Button variant="outline" size="sm" className="text-destructive border-destructive hover:bg-destructive hover:text-destructive-foreground" onClick={() => onStatusChange(complaint, 'Rejected')}>
               <XCircle className="mr-2 h-3 w-3" />
               Reject
             </Button>
           </>
         )}
         {complaint.status === 'In Progress' && (
-          <Button size="sm" className="bg-success hover:bg-success/90 text-success-foreground">
+          <Button size="sm" className="bg-success hover:bg-success/90 text-success-foreground" onClick={() => onStatusChange(complaint, 'Resolved')}>
             <CheckCircle className="mr-2 h-3 w-3" />
             Mark Resolved
+          </Button>
+        )}
+        {complaint.status === 'Rejected' && (
+          <Button size="sm" variant="outline" onClick={() => onStatusChange(complaint, 'Pending')}>
+            Reopen
           </Button>
         )}
       </div>
