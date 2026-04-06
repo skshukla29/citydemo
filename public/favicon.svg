@@ -1,0 +1,45 @@
+<svg width="32" height="32" viewBox="0 0 32 32" xmlns="http://www.w3.org/2000/svg">
+  <!-- CitySorter Favicon - Government Building with Digital Elements -->
+  
+  <!-- Background circle with government blue -->
+  <circle cx="16" cy="16" r="15" fill="#1e40af"/>
+  
+  <!-- Government building base -->
+  <rect x="5" y="19" width="22" height="7" fill="#ffffff" rx="1"/>
+  
+  <!-- Classical columns representing government structure -->
+  <rect x="7" y="13" width="2" height="6" fill="#ffffff" rx="0.3"/>
+  <rect x="10.5" y="13" width="2" height="6" fill="#ffffff" rx="0.3"/>
+  <rect x="14" y="13" width="2" height="6" fill="#ffffff" rx="0.3"/>
+  <rect x="17.5" y="13" width="2" height="6" fill="#ffffff" rx="0.3"/>
+  <rect x="21" y="13" width="2" height="6" fill="#ffffff" rx="0.3"/>
+  <rect x="24.5" y="13" width="2" height="6" fill="#ffffff" rx="0.3"/>
+  
+  <!-- Building entablature (top part) -->
+  <rect x="5" y="11.5" width="22" height="2" fill="#ffffff" rx="0.5"/>
+  
+  <!-- Central entrance -->
+  <rect x="14" y="16" width="4" height="3" fill="#1e40af" rx="0.5"/>
+  
+  <!-- Flag pole representing Indian government -->
+  <rect x="15.8" y="6" width="0.4" height="6" fill="#ffffff"/>
+  
+  <!-- Simplified Indian flag -->
+  <rect x="16.2" y="6" width="4" height="3" fill="#ffffff" rx="0.2"/>
+  <rect x="16.4" y="6.3" width="3.6" height="0.4" fill="#ff9933"/>
+  <rect x="16.4" y="6.7" width="3.6" height="0.4" fill="#ffffff"/>
+  <circle cx="18.2" cy="6.9" r="0.15" fill="#000080"/>
+  <rect x="16.4" y="7.1" width="3.6" height="0.4" fill="#138808"/>
+  
+  <!-- Digital connectivity dots (representing civic reporting network) -->
+  <circle cx="9" cy="22.5" r="0.8" fill="#3b82f6"/>
+  <circle cx="16" cy="22.5" r="0.8" fill="#3b82f6"/>
+  <circle cx="23" cy="22.5" r="0.8" fill="#3b82f6"/>
+  
+  <!-- Connection lines showing network -->
+  <line x1="9.8" y1="22.5" x2="15.2" y2="22.5" stroke="#3b82f6" stroke-width="0.4"/>
+  <line x1="16.8" y1="22.5" x2="22.2" y2="22.5" stroke="#3b82f6" stroke-width="0.4"/>
+  
+  <!-- Small "C" for CitySorter in bottom right -->
+  <text x="24" y="29" font-family="Arial, sans-serif" font-size="4" font-weight="bold" fill="#ffffff">C</text>
+</svg>

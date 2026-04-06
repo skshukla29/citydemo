@@ -1,0 +1,30 @@
+<svg width="32" height="32" viewBox="0 0 32 32" xmlns="http://www.w3.org/2000/svg">
+  <!-- Full detail version for 32x32 -->
+  <circle cx="16" cy="16" r="15" fill="#1e40af" stroke="#ffffff" stroke-width="1"/>
+  
+  <!-- Government building -->
+  <rect x="6" y="19" width="20" height="7" fill="#ffffff" rx="1"/>
+  
+  <!-- Columns -->
+  <rect x="8" y="14" width="1.8" height="5" fill="#ffffff"/>
+  <rect x="11" y="14" width="1.8" height="5" fill="#ffffff"/>
+  <rect x="14" y="14" width="1.8" height="5" fill="#ffffff"/>
+  <rect x="17" y="14" width="1.8" height="5" fill="#ffffff"/>
+  <rect x="20" y="14" width="1.8" height="5" fill="#ffffff"/>
+  <rect x="23" y="14" width="1.8" height="5" fill="#ffffff"/>
+  
+  <!-- Roof -->
+  <rect x="6" y="12.5" width="20" height="2" fill="#ffffff" rx="1"/>
+  
+  <!-- Digital elements -->
+  <circle cx="11" cy="22" r="0.8" fill="#1e40af"/>
+  <circle cx="21" cy="22" r="0.8" fill="#1e40af"/>
+  
+  <!-- Flag -->
+  <rect x="15.5" y="7" width="0.8" height="6" fill="#ffffff"/>
+  <rect x="16.3" y="7" width="3" height="2.5" fill="#ffffff" rx="0.3"/>
+  <rect x="16.6" y="7.3" width="2.4" height="0.4" fill="#ff9933"/>
+  <rect x="16.6" y="7.7" width="2.4" height="0.4" fill="#ffffff"/>
+  <circle cx="17.8" cy="7.9" r="0.2" fill="#000080"/>
+  <rect x="16.6" y="8.1" width="2.4" height="0.4" fill="#138808"/>
+</svg>

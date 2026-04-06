@@ -1,0 +1,31 @@
+{
+  "name": "CitySorter - Civic Reporting Platform",
+  "short_name": "CitySorter",
+  "description": "Report civic issues, track their resolution, and earn rewards for community participation. Official Government of India platform.",
+  "icons": [
+    {
+      "src": "/favicon-16x16.svg",
+      "sizes": "16x16",
+      "type": "image/svg+xml"
+    },
+    {
+      "src": "/favicon-32x32.svg", 
+      "sizes": "32x32",
+      "type": "image/svg+xml"
+    },
+    {
+      "src": "/favicon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ],
+  "theme_color": "#1e40af",
+  "background_color": "#ffffff",
+  "display": "standalone",
+  "start_url": "/",
+  "orientation": "portrait-primary",
+  "categories": ["government", "utilities", "productivity"],
+  "lang": "en-IN",
+  "scope": "/"
+}

@@ -1,0 +1,16 @@
+<!-- This is a placeholder for the new favicon. The actual favicon.ico should be generated from the SVG -->
+<!-- For development, browsers will use the SVG favicons defined in the HTML head -->
+
+<!-- CitySorter Government Building Favicon Design:
+- Blue circular background (#1e40af - Government blue)
+- White government building with columns
+- Indian flag on top
+- Digital/tech elements representing civic reporting
+- Clean, professional design suitable for government platform
+-->
+
+<!-- To generate actual favicon.ico from SVG, use online tools like:
+- https://favicon.io/favicon-converter/
+- https://realfavicongenerator.net/
+- Upload the favicon.svg file to generate all required formats
+-->
