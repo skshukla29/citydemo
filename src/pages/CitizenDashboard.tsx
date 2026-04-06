@@ -33,6 +33,8 @@ const initialForm = {
 };
 
 const MAX_PHOTOS = 5;
+const MAX_IMAGE_DIMENSION = 1280;
+const IMAGE_QUALITY = 0.72;
 
 const readFileAsDataUrl = (file: File): Promise<string> =>
   new Promise((resolve, reject) => {
@@ -41,6 +43,30 @@ const readFileAsDataUrl = (file: File): Promise<string> =>
     reader.onerror = () => reject(new Error('Failed to read file'));
     reader.readAsDataURL(file);
   });
+
+const loadImage = (src: string): Promise<HTMLImageElement> =>
+  new Promise((resolve, reject) => {
+    const img = new Image();
+    img.onload = () => resolve(img);
+    img.onerror = () => reject(new Error('Failed to load image'));
+    img.src = src;
+  });
+
+const compressDataUrl = async (dataUrl: string): Promise<string> => {
+  const img = await loadImage(dataUrl);
+  const scale = Math.min(1, MAX_IMAGE_DIMENSION / Math.max(img.width, img.height));
+  const width = Math.max(1, Math.floor(img.width * scale));
+  const height = Math.max(1, Math.floor(img.height * scale));
+
+  const canvas = document.createElement('canvas');
+  canvas.width = width;
+  canvas.height = height;
+  const ctx = canvas.getContext('2d');
+  if (!ctx) return dataUrl;
+
+  ctx.drawImage(img, 0, 0, width, height);
+  return canvas.toDataURL('image/jpeg', IMAGE_QUALITY);
+};
 
 const getStatusBadgeClass = (status: Complaint['status']) => {
   if (status === 'Resolved') return 'bg-success text-success-foreground';
@@ -119,7 +145,12 @@ export default function CitizenDashboard() {
 
     const selected = files.slice(0, remaining);
     try {
-      const photoUrls = await Promise.all(selected.map((file) => readFileAsDataUrl(file)));
+      const photoUrls = await Promise.all(
+        selected.map(async (file) => {
+          const raw = await readFileAsDataUrl(file);
+          return compressDataUrl(raw);
+        }),
+      );
       setAttachedPhotos((prev) => [...prev, ...photoUrls]);
       toast({
         title: 'Photos added',
@@ -180,13 +211,16 @@ export default function CitizenDashboard() {
     if (!videoRef.current) return;
 
     const canvas = document.createElement('canvas');
-    canvas.width = videoRef.current.videoWidth || 1280;
-    canvas.height = videoRef.current.videoHeight || 720;
+    const rawWidth = videoRef.current.videoWidth || 1280;
+    const rawHeight = videoRef.current.videoHeight || 720;
+    const scale = Math.min(1, MAX_IMAGE_DIMENSION / Math.max(rawWidth, rawHeight));
+    canvas.width = Math.max(1, Math.floor(rawWidth * scale));
+    canvas.height = Math.max(1, Math.floor(rawHeight * scale));
     const context = canvas.getContext('2d');
     if (!context) return;
 
     context.drawImage(videoRef.current, 0, 0, canvas.width, canvas.height);
-    const dataUrl = canvas.toDataURL('image/jpeg', 0.88);
+    const dataUrl = canvas.toDataURL('image/jpeg', IMAGE_QUALITY);
     setAttachedPhotos((prev) => [...prev, dataUrl].slice(0, MAX_PHOTOS));
     stopCamera();
     toast({

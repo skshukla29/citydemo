@@ -1,4 +1,4 @@
-import React, { createContext, useContext, useEffect, useMemo, useState } from "react";
+import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from "react";
 
 export type ComplaintStatus = "Pending" | "In Progress" | "Resolved" | "Rejected";
 export type ComplaintPriority = "High" | "Medium" | "Low";
@@ -120,7 +120,7 @@ export const ComplaintsProvider: React.FC<{ children: React.ReactNode }> = ({ ch
     window.localStorage.setItem(STORAGE_KEY, JSON.stringify(complaints));
   }, [complaints]);
 
-  const addComplaint = (input: CreateComplaintInput): Complaint => {
+  const addComplaint = useCallback((input: CreateComplaintInput): Complaint => {
     const now = new Date();
     const submittedDate = now.toISOString().slice(0, 10);
 
@@ -141,9 +141,9 @@ export const ComplaintsProvider: React.FC<{ children: React.ReactNode }> = ({ ch
 
     setComplaints((prev) => [complaint, ...prev]);
     return complaint;
-  };
+  }, [complaints.length]);
 
-  const updateComplaintStatus = (id: string, status: ComplaintStatus) => {
+  const updateComplaintStatus = useCallback((id: string, status: ComplaintStatus) => {
     setComplaints((prev) =>
       prev.map((complaint) =>
         complaint.id === id
@@ -155,7 +155,7 @@ export const ComplaintsProvider: React.FC<{ children: React.ReactNode }> = ({ ch
           : complaint,
       ),
     );
-  };
+  }, []);
 
   const value = useMemo(
     () => ({
@@ -163,7 +163,7 @@ export const ComplaintsProvider: React.FC<{ children: React.ReactNode }> = ({ ch
       addComplaint,
       updateComplaintStatus,
     }),
-    [complaints],
+    [addComplaint, complaints, updateComplaintStatus],
   );
 
   return <ComplaintsContext.Provider value={value}>{children}</ComplaintsContext.Provider>;
